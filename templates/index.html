@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Doc Summarizer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', system-ui, sans-serif;
+      background: #f0f4f8;
+      color: #1a202c;
+      min-height: 100vh;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 60%, #0f3460 100%);
+      color: white;
+      padding: 2rem 2.5rem;
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+    }
+    header svg { flex-shrink: 0; }
+    header h1 { font-size: 1.6rem; font-weight: 700; letter-spacing: -0.02em; }
+    header p  { font-size: 0.9rem; opacity: 0.7; margin-top: 0.25rem; }
+
+    main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+    .card {
+      background: white;
+      border-radius: 14px;
+      padding: 1.75rem 2rem;
+      box-shadow: 0 2px 12px rgba(0,0,0,.07);
+      margin-bottom: 1.5rem;
+    }
+
+    .card h2 { font-size: 1.05rem; color: #4a5568; margin-bottom: 1rem; font-weight: 600; }
+
+    .input-row {
+      display: flex;
+      gap: 0.75rem;
+      flex-wrap: wrap;
+    }
+    .input-row input {
+      flex: 1;
+      min-width: 220px;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.65rem 1rem;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .input-row input:focus { border-color: #0f3460; }
+
+    .btn {
+      padding: 0.65rem 1.4rem;
+      border: none;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+    }
+    .btn:hover { opacity: 0.88; }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary { background: #0f3460; color: white; }
+    .btn-secondary { background: #e2e8f0; color: #2d3748; }
+    .btn-green  { background: #38a169; color: white; }
+    .btn-red    { background: #e53e3e; color: white; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+    .actions { display: flex; gap: 0.75rem; flex-wrap: wrap; margin-top: 0.5rem; }
+
+    #status {
+      margin-top: 1rem;
+      font-size: 0.9rem;
+      min-height: 1.4em;
+    }
+    #status.loading { color: #0f3460; }
+    #status.error   { color: #c53030; }
+    #status.success { color: #276749; }
+
+    .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid currentColor;
+      border-top-color: transparent;
+      border-radius: 50%;
+      animation: spin 0.7s linear infinite;
+      vertical-align: middle;
+      margin-right: 6px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* Results table */
+    #results { display: none; }
+    .table-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid #e2e8f0; }
+
+    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+    thead tr { background: #1a1a2e; color: white; }
+    thead th { padding: 0.85rem 1rem; text-align: left; font-weight: 600; }
+    tbody tr { border-bottom: 1px solid #f0f4f8; transition: background 0.15s; }
+    tbody tr:hover { background: #f7fafc; }
+    tbody td { padding: 0.85rem 1rem; vertical-align: top; }
+    td.filename { font-weight: 600; color: #0f3460; min-width: 150px; max-width: 220px; word-break: break-word; }
+    td.summary  { line-height: 1.6; color: #2d3748; }
+    td.link a   { color: #0f3460; font-size: 0.85rem; text-decoration: none; }
+    td.link a:hover { text-decoration: underline; }
+
+    .badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      padding: 0.15rem 0.5rem;
+      border-radius: 999px;
+      margin-left: 0.4rem;
+      vertical-align: middle;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .badge-pdf  { background: #fed7d7; color: #9b2c2c; }
+    .badge-docx { background: #bee3f8; color: #2c5282; }
+    .badge-txt  { background: #c6f6d5; color: #22543d; }
+    .badge-other{ background: #e9d8fd; color: #553c9a; }
+
+    .count { color: #718096; font-size: 0.9rem; margin-left: 0.5rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <svg width="40" height="40" viewBox="0 0 40 40" fill="none">
+    <rect width="40" height="40" rx="10" fill="rgba(255,255,255,0.15)"/>
+    <path d="M12 10h11l7 7v13a2 2 0 01-2 2H12a2 2 0 01-2-2V12a2 2 0 012-2z" stroke="white" stroke-width="1.8" fill="none"/>
+    <path d="M23 10v7h7" stroke="white" stroke-width="1.8" fill="none"/>
+    <line x1="15" y1="21" x2="25" y2="21" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+    <line x1="15" y1="25" x2="22" y2="25" stroke="white" stroke-width="1.5" stroke-linecap="round"/>
+  </svg>
+  <div>
+    <h1>Document Summarizer</h1>
+    <p>Google Drive + AI-powered summaries</p>
+  </div>
+</header>
+
+<main>
+  <div class="card">
+    <h2>🔗 Connect to Google Drive</h2>
+    <div class="input-row">
+      <input type="text" id="folderInput" placeholder="Google Drive Folder ID (leave blank for root)" />
+      <button class="btn btn-primary" id="summarizeBtn" onclick="runSummarize()">
+        ▶ Summarize Documents
+      </button>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="card" id="results">
+    <h2>
+      📄 Summaries
+      <span class="count" id="countLabel"></span>
+    </h2>
+    <div class="actions">
+      <button class="btn btn-green" onclick="downloadCSV()">⬇ Download CSV</button>
+      <button class="btn btn-red"   onclick="downloadPDF()">⬇ Download PDF</button>
+    </div>
+    <br/>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>File Name</th>
+            <th>Summary</th>
+            <th>Link</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+</main>
+
+<script>
+  function mimeToExt(mime) {
+    if (mime.includes('pdf')) return 'pdf';
+    if (mime.includes('word') || mime.includes('docx')) return 'docx';
+    if (mime.includes('text')) return 'txt';
+    return 'other';
+  }
+
+  function setStatus(msg, type) {
+    const el = document.getElementById('status');
+    el.className = type;
+    el.innerHTML = type === 'loading'
+      ? `<span class="spinner"></span>${msg}`
+      : msg;
+  }
+
+  async function runSummarize() {
+    const folderId = document.getElementById('folderInput').value.trim();
+    const btn = document.getElementById('summarizeBtn');
+    btn.disabled = true;
+    document.getElementById('results').style.display = 'none';
+    setStatus('Connecting to Google Drive and processing documents…', 'loading');
+
+    try {
+      const resp = await fetch('/api/summarize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ folder_id: folderId })
+      });
+      const data = await resp.json();
+
+      if (!resp.ok || data.error) {
+        setStatus('❌ ' + (data.error || 'Unknown error'), 'error');
+        return;
+      }
+
+      const results = data.results;
+      const tbody = document.getElementById('tableBody');
+      tbody.innerHTML = '';
+
+      results.forEach((r, i) => {
+        const ext = mimeToExt(r.mime);
+        const badgeClass = `badge-${ext}`;
+        tbody.innerHTML += `
+          <tr>
+            <td>${i + 1}</td>
+            <td class="filename">
+              ${r.name}
+              <span class="badge ${badgeClass}">${ext}</span>
+            </td>
+            <td class="summary">${r.summary}</td>
+            <td class="link"><a href="${r.link}" target="_blank">Open ↗</a></td>
+          </tr>`;
+      });
+
+      document.getElementById('countLabel').textContent = `(${results.length} file${results.length !== 1 ? 's' : ''})`;
+      document.getElementById('results').style.display = 'block';
+      setStatus(`✅ Successfully summarized ${results.length} document(s).`, 'success');
+    } catch (err) {
+      setStatus('❌ Network error: ' + err.message, 'error');
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  function downloadCSV() { window.location.href = '/api/download/csv'; }
+  function downloadPDF() { window.location.href = '/api/download/pdf'; }
+</script>
+</body>
+</html>
